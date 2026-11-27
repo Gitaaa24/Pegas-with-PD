@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" id="meta-theme" content="#060913">
+  <title>Sistem Dua Massa–Dua Pegas</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="aurora-bg" id="aurora-bg" aria-hidden="true">
+    <span class="aur a1"></span>
+    <span class="aur a2"></span>
+    <span class="aur a3"></span>
+  </div>
+
+  <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
+
+  <header class="top" id="top-hero">
+    <div class="wrap hd" id="hero-hd">
+      <div>
+        <p class="eyebrow">Persamaan Diferensial Linear Orde Tinggi · Bab 4.2</p>
+        <h1>Sistem Dua Massa–Dua Pegas</h1>
+        <p class="sub">Simulasi interaktif dan penyelesaian langkah demi langkah untuk Soal 39 (Gambar 4.2.4).</p>
+      </div>
+
+      <div class="hd-right">
+        <div class="theme-switch" role="group" aria-label="Pilih tema tampilan">
+          <span class="theme-pill" id="theme-pill" aria-hidden="true"></span>
+          <button type="button" data-theme-btn="light">☀ Terang</button>
+          <button type="button" data-theme-btn="aurora" class="on">✦ Aurora</button>
+        </div>
+
+        <div class="chips" aria-label="Indikator parameter aktif">
+          <span class="chip" id="chip-m">m₁ = m₂ = 1</span>
+          <span class="chip" id="chip-k1">k₁ = 3</span>
+          <span class="chip" id="chip-k2">k₂ = 2</span>
+          <span class="chip live"><span class="dot"></span>Live</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav" id="nav" aria-label="Navigasi bagian">
+    <div class="wrap nav-inner">
+      <span class="nav-title" aria-hidden="true">2 Massa–2 Pegas</span>
+      <div class="nav-links">
+        <a href="#soal" class="on">1 · Soal</a>
+        <a href="#sim">2 · Simulasi</a>
+        <a href="#grafik">3 · Grafik</a>
+        <a href="#solusi">4 · Penyelesaian</a>
+      </div>
+    </div>
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+  </nav>
+
+  <main class="wrap">
+    <section class="card problem ios-reveal" id="soal">
+      <h2>Rumusan Soal (Butir 1–5)</h2>
+      <p>Dua massa digantung berurutan pada pegas <i>k</i><sub>1</sub> dan <i>k</i><sub>2</sub> tanpa redaman. Simpangan <i>u</i><sub>1</sub>, <i>u</i><sub>2</sub> diukur dari posisi setimbang (positif ke bawah).</p>
+      <ol class="prob-list">
+        <li><b>Persamaan Gerak:</b> Tunjukkan <i>u</i><sub>1</sub>″ + 5<i>u</i><sub>1</sub> = 2<i>u</i><sub>2</sub> dan <i>u</i><sub>2</sub>″ + 2<i>u</i><sub>2</sub> = 2<i>u</i><sub>1</sub> (untuk <i>m</i><sub>1</sub> = <i>m</i><sub>2</sub> = 1, <i>k</i><sub>1</sub> = 3, <i>k</i><sub>2</sub> = 2).</li>
+        <li><b>Eliminasi &amp; Solusi Umum:</b> Eliminasi <i>u</i><sub>2</sub> → <i>u</i><sub>1</sub><sup>(4)</sup> + 7<i>u</i><sub>1</sub>″ + 6<i>u</i><sub>1</sub> = 0, lalu tentukan solusi umumnya.</li>
+        <li><b>Kondisi Awal Kasus 1:</b> Selesaikan sistem jika dilepas dari diam pada <i>u</i><sub>1</sub>(0) = 1 dan <i>u</i><sub>2</sub>(0) = 2.</li>
+        <li><b>Kondisi Awal Kasus 2:</b> Selesaikan sistem jika dilepas dari diam pada <i>u</i><sub>1</sub>(0) = −2 dan <i>u</i><sub>2</sub>(0) = 1.</li>
+        <li><b>Interpretasi Ragam Getar:</b> Tafsirkan karakteristik fisis kedua ragam getar (mode) utama sistem.</li>
+      </ol>
+    </section>
+
+    <div class="layout">
+      <section class="card ios-reveal" id="sim">
+        <h2>Simulasi Interaktif</h2>
+        <div class="stage">
+          <canvas id="cv"></canvas>
+        </div>
+        <p class="hint"><b>Tarik</b> massa ke atas/bawah lalu <b>lepaskan</b> untuk mengubah posisi awal secara langsung.</p>
+        <div class="legend">
+          <span><i style="background:var(--m1)"></i>m₁</span>
+          <span><i style="background:var(--m2)"></i>m₂</span>
+          <span><i style="background:var(--grn)"></i>kecepatan v</span>
+          <span><i style="background:linear-gradient(90deg,var(--m2),var(--org))"></i>regangan ΔL</span>
+        </div>
+
+        <div class="seg" id="modes" role="group" aria-label="Ragam getar">
+          <span class="seg-pill" id="seg-pill" aria-hidden="true"></span>
+          <button type="button" data-m="t" class="on">Gabungan</button>
+          <button type="button" data-m="1">Ragam 1</button>
+          <button type="button" data-m="2">Ragam 2</button>
+        </div>
+
+        <div class="bar">
+          <button type="button" class="pri" id="play">⏸ Jeda</button>
+          <button type="button" id="rst">↺ Ulang</button>
+          <select id="spd" aria-label="Kecepatan simulasi">
+            <option value=".25">0,25×</option>
+            <option value=".5" selected>0,5×</option>
+            <option value="1">1×</option>
+            <option value="2">2×</option>
+          </select>
+          <label class="chk"><input type="checkbox" id="vv" checked>v</label>
+          <label class="chk"><input type="checkbox" id="tr" checked>Jejak</label>
+        </div>
+
+        <div class="read-group">
+          <div class="read-title">Indikator Simpangan &amp; Kecepatan</div>
+          <div class="read">
+            <div>u₁ (m)<b id="r_u1">0</b></div>
+            <div>u₂ (m)<b id="r_u2">0</b></div>
+            <div class="g">v₁ (m/s)<b id="r_v1">0</b></div>
+            <div class="g">v₂ (m/s)<b id="r_v2">0</b></div>
+          </div>
+        </div>
+
+        <div class="read-group">
+          <div class="read-title">Indikator Pertambahan Pegas &amp; Frekuensi Alami</div>
+          <div class="read spring-read">
+            <div>
+              ΔL₁ = u₁ (m)
+              <b id="r_dl1">0</b>
+              <span class="st-pill" id="st_dl1">Netral</span>
+            </div>
+            <div>
+              ΔL₂ = u₂ − u₁ (m)
+              <b id="r_dl2">0</b>
+              <span class="st-pill" id="st_dl2">Netral</span>
+            </div>
+            <div>
+              ω₁ (rad/s)
+              <b id="r_w1">1.000</b>
+              <span class="st-sub">Ragam 1</span>
+            </div>
+            <div>
+              ω₂ (rad/s)
+              <b id="r_w2">2.449</b>
+              <span class="st-sub">Ragam 2</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="side">
+        <section class="card ios-reveal" id="ctrl">
+          <h2>Indikator Kondisi Awal &amp; Parameter</h2>
+          <div class="presets">
+            <button type="button" data-p="c">Kasus 1</button>
+            <button type="button" data-p="d">Kasus 2</button>
+            <button type="button" data-p="mix">Campuran</button>
+          </div>
+
+          <div class="ctrl-block">
+            <div class="ctrl-lbl">Simpangan &amp; Kecepatan Awal</div>
+            <div id="ics"></div>
+          </div>
+
+          <div class="ctrl-block">
+            <div class="ctrl-head-row">
+              <span class="ctrl-lbl">Massa (m) &amp; Konstanta Pegas (k)</span>
+              <button type="button" id="orig" class="btn-mini">↺ Bawaan Soal</button>
+            </div>
+            <div id="pars"></div>
+          </div>
+
+          <div id="msg" role="alert" hidden></div>
+        </section>
+
+        <section class="card ios-reveal" id="grafik">
+          <div class="gr-head">
+            <h2 style="margin:0">Grafik Respon Sistem</h2>
+            <div class="seg seg-sm" id="gmode" role="group" aria-label="Jenis grafik">
+              <span class="seg-pill" id="gmode-pill" aria-hidden="true"></span>
+              <button type="button" data-gm="u" class="on">Simpangan u(t)</button>
+              <button type="button" data-gm="dl">Pegas ΔL(t)</button>
+            </div>
+          </div>
+          <div class="legend" id="gr-legend" style="margin:10px 0">
+            <span><i style="background:var(--m1)"></i>u₁(t)</span>
+            <span><i style="background:var(--m2)"></i>u₂(t)</span>
+          </div>
+          <canvas id="gr"></canvas>
+          <p class="note" id="verif"></p>
+        </section>
+      </div>
+    </div>
+
+    <section class="card ios-reveal" id="solusi">
+      <div class="sol-head">
+        <div>
+          <h2>Penyelesaian Langkah demi Langkah (1–5)</h2>
+          <p class="note" style="margin-top:2px">Otomatis menghitung ulang seluruh persamaan setiap kali indikator kondisi awal, massa, konstanta pegas, atau ragam diubah.</p>
+        </div>
+        <div class="sol-badge" id="sol-badge"></div>
+      </div>
+      <div class="tools">
+        <button type="button" id="openAll">Buka semua</button>
+        <button type="button" id="closeAll">Tutup semua</button>
+      </div>
+      <div class="tl" id="steps"></div>
+    </section>
+  </main>
+
+  <footer>HTML · CSS · JavaScript Murni — Simulasi &amp; Komputasi Real-Time</footer>
+
+  <script src="js/solution.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/steps.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
