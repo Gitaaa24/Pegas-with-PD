@@ -40,7 +40,6 @@ const IC = [
   ['v2', 'u₂′(0)', 'm/s']
 ];
 
-/* Rentang slider k1 & k2 hingga 200 N/m, serta input angka bebas hingga N > 0 */
 const PAR = [
   ['m1', 'm₁', 'kg', 0.2, 20, 0.1],
   ['m2', 'm₂', 'kg', 0.2, 20, 0.1],
@@ -49,7 +48,6 @@ const PAR = [
 ];
 const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
 
-/* ---- Pengaturan Tema: Aurora UI (Gelap) vs Clean iOS (Terang) ---- */
 function applyTheme(theme) {
   const t = theme === 'light' ? 'light' : 'aurora';
   document.documentElement.dataset.theme = t;
@@ -82,7 +80,6 @@ const savedTheme = (() => {
 })();
 applyTheme(savedTheme || 'aurora');
 
-/* ---- Bangun kontrol slider + angka untuk Kondisi Awal & Parameter (m, k) ---- */
 $('ics').innerHTML = IC.map(
   ([k, lb, unit]) => `<div class="ic">
     <label for="n_${k}">${lb} <small>${unit}</small></label>
@@ -144,7 +141,6 @@ function updateHeaderAndBadge() {
   }
 }
 
-/* ---- Bidirectional iOS Scroll Engine (Ringan & Anti-Blank Safe) ---- */
 const ScrollEngine = (() => {
   const heroHd = $('hero-hd');
   const nav = $('nav');
@@ -325,7 +321,6 @@ function pulseCard(id) {
   el.classList.add('pulse-update');
 }
 
-/* ---- Delegasi klik akordeon 5 langkah ---- */
 $('steps').addEventListener('click', e => {
   const btn = e.target.closest('.st-head');
   if (!btn) return;
@@ -335,7 +330,6 @@ $('steps').addEventListener('click', e => {
   btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
 });
 
-/* ---- Penundaan Render Langkah 1-5 saat menggeser slider ---- */
 let heavyTimer = null;
 
 function runHeavySteps(highlightSol) {
@@ -391,7 +385,6 @@ function restart() {
   if ($('play')) $('play').textContent = '⏸ Jeda';
 }
 
-/* ---- Listener Kondisi Awal (Slider, Angka, & Scroll Wheel) ---- */
 IC.forEach(([k]) => {
   const sl = $('s_' + k);
   const num = $('n_' + k);
@@ -433,7 +426,6 @@ IC.forEach(([k]) => {
   });
 });
 
-/* ---- Listener Massa & Konstanta Pegas (k1, k2 hingga N) ---- */
 PAR.forEach(([k, , , min, max]) => {
   const sl = $('sp_' + k);
   const num = $('p_' + k);
@@ -479,7 +471,6 @@ PAR.forEach(([k, , , min, max]) => {
   });
 });
 
-/* ---- Preset Kasus 1, Kasus 2, Campuran, & Reset Bawaan ---- */
 document.querySelectorAll('[data-p]').forEach(b => {
   b.onclick = () => {
     ST.P = { ...ORIG };
@@ -506,7 +497,6 @@ $('orig').onclick = () => {
   }
 };
 
-/* ---- Kontrol Ragam Getar & Jenis Grafik ---- */
 function setModeUI(m) {
   const btns = [...document.querySelectorAll('#modes button')];
   const idx = btns.findIndex(b => b.dataset.m === m);
@@ -589,7 +579,6 @@ $('closeAll').onclick = () => {
   });
 };
 
-/* ---- Tarik massa langsung di canvas (Live Update) ---- */
 function pos(e) {
   const r = $('cv').getBoundingClientRect();
   return {
@@ -715,7 +704,6 @@ if ('IntersectionObserver' in window) {
   secs.forEach(s => s && nio.observe(s));
 }
 
-/* ---- Loop animasi 60fps (Hemat daya & Zero-Reflow) ---- */
 let last = null;
 function tick(ts) {
   if (last === null) last = ts;
@@ -755,7 +743,6 @@ window.addEventListener('resize', () => {
   ScrollEngine.refresh(true);
 });
 
-/* ---- Luxury Cursor Glow (Desktop Only) ---- */
 (() => {
   if (REDUCED || IS_MOBILE) return;
 
