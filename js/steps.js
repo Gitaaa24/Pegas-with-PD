@@ -1,6 +1,3 @@
-/* =====================================================================
- * steps.js — PENYELESAIAN 5 LANGKAH TERPADU (Penomoran 1, 2, 3, 4, 5)
- * ===================================================================== */
 const nf = x => (Math.abs(x) < 1e-9 ? '0' : String(+x.toPrecision(4)).replace('-', '−'));
 const co = x => (Math.abs(x - 1) < 1e-12 ? '' : nf(x));
 const V = (s, i) => `<i>${s}</i><sub>${i}</sub>`;
@@ -46,8 +43,8 @@ const step = (n, tag, dep, title, body, open) =>
     </div>
   </div>`;
 
-function buildSteps(S, rkErr, mask = [1, 1]) {
-  const { P, I, a, b, c, D, s, w, rho, A, B, u1pp, u1ppp } = S;
+function buildSteps(S, mask = [1, 1]) {
+  const { P, I, a, b, c, D, lambda, s, w, rho, A, B, u1pp, u1ppp } = S;
   const { m1, m2, k1, k2 } = P;
   const K = k1 + k2;
   const u1 = V('u', 1), u2 = V('u', 2);
@@ -85,12 +82,12 @@ function buildSteps(S, rkErr, mask = [1, 1]) {
     <p>Nyatakan ${u2} dari persamaan (1): ${u2} = (${co(m1)}${u1}″ + ${nf(K)}${u1}) / ${nf(k2)}. Turunkan dua kali untuk memperoleh ${u2}″, lalu substitusikan ke persamaan (2):</p>
     ${eq(`${co(a)}${u1}<sup>(4)</sup> + ${nf(b)}${u1}″ + ${nf(c)}${u1} = 0`, 'key')}
     <p>dengan koefisien <i>a</i> = <i>m</i><sub>1</sub><i>m</i><sub>2</sub> = ${nf(a)}, &nbsp;<i>b</i> = <i>m</i><sub>2</sub>(<i>k</i><sub>1</sub> + <i>k</i><sub>2</sub>) + <i>m</i><sub>1</sub><i>k</i><sub>2</sub> = ${nf(b)}, &nbsp;dan <i>c</i> = <i>k</i><sub>1</sub><i>k</i><sub>2</sub> = ${nf(c)}.</p>
-    <p class="sub-h">2.2 Persamaan karakteristik &amp; frekuensi alami</p>
-    <p>Substitusi ${u1} = <i>e<sup>rt</sup></i> menghasilkan persamaan bikuadrat dalam <i>r</i>:</p>
-    ${eq(`${co(a)}<i>r</i>⁴ + ${nf(b)}<i>r</i>² + ${nf(c)} = 0`)}
+    <p class="sub-h">2.2 Persamaan karakteristik, akar λ = <i>r</i>², &amp; frekuensi alami</p>
+    <p>Substitusi ${u1} = <i>e<sup>rt</sup></i> menghasilkan persamaan bikuadrat dalam <i>r</i>. Dengan memisalkan <b>λ = <i>r</i>²</b>, diperoleh persamaan kuadrat dalam λ:</p>
+    ${eq(`${co(a)}<i>r</i>⁴ + ${nf(b)}<i>r</i>² + ${nf(c)} = 0 &nbsp;⇒&nbsp; ${co(a)}λ² + ${nf(b)}λ + ${nf(c)} = 0`)}
     ${eq(`<i>D</i> = <i>b</i>² − 4<i>ac</i> = ${nf(b)}² − 4·${nf(a)}·${nf(c)} = ${nf(D)}, &nbsp; √<i>D</i> = ${nf(Math.sqrt(D))}`)}
-    ${eq(`<i>r</i>² = (−<i>b</i> ± √<i>D</i>) / 2<i>a</i> &nbsp;⇒&nbsp; <i>r</i>² = −${nf(s[0])} &nbsp;atau&nbsp; <i>r</i>² = −${nf(s[1])}`)}
-    <p>Akar-akar imajiner murni memberikan dua frekuensi sudut alami sistem:</p>
+    ${eq(`λ = (−<i>b</i> ± √<i>D</i>) / 2<i>a</i> &nbsp;⇒&nbsp; <b>λ<sub>1</sub> = ${nf(lambda[0])}</b> &nbsp;dan&nbsp; <b>λ<sub>2</sub> = ${nf(lambda[1])}</b>`, 'key')}
+    <p>Kembalikan substitusi <i>r</i>² = λ (<i>r</i> = ±√λ) sehingga diperoleh akar-akar imajiner murni dan dua frekuensi sudut alami sistem:</p>
     ${eq(`<i>r</i> = ± <i>i</i>${cf(W[0])}, &nbsp;± <i>i</i>${W[1]} &nbsp;&nbsp;(ω<sub>1</sub> = ${W[0]} rad/s, &nbsp;ω<sub>2</sub> = ${W[1]} rad/s)`, 'key')}`;
 
   const step3 = `
@@ -128,6 +125,7 @@ function buildSteps(S, rkErr, mask = [1, 1]) {
       const dim = singleMode && !mask[i] ? ' class="dim"' : '';
       return `<tr${dim}>
         <td><b>Ragam ${i + 1}</b></td>
+        <td>${nf(lambda[i])}</td>
         <td>${W[i]}${W[i].startsWith('√') ? ' ≈ ' + nf(w[i]) : ''}</td>
         <td>${nf(w[i] / (2 * Math.PI))}</td>
         <td>${nf((2 * Math.PI) / w[i])}</td>
@@ -151,21 +149,18 @@ function buildSteps(S, rkErr, mask = [1, 1]) {
 
   const step5 = `
     <table class="modes">
-      <tr><th>Ragam</th><th>ω (rad/s)</th><th>f (Hz)</th><th>T (s)</th><th>u₂ / u₁ = ρ</th><th>Hubungan Fase</th></tr>
+      <tr><th>Ragam</th><th>λ = r²</th><th>ω (rad/s)</th><th>f (Hz)</th><th>T (s)</th><th>u₂ / u₁ = ρ</th><th>Hubungan Fase</th></tr>
       ${rows}
     </table>
-    <p><b>1. Ragam 1 (ω<sub>1</sub> = ${W[0]} rad/s):</b> ${modeDesc(0)}</p>
-    <p><b>2. Ragam 2 (ω<sub>2</sub> = ${W[1]} rad/s):</b> ${modeDesc(1)}</p>
-    <p>${statusText}</p>
-    <p class="sub-h">Verifikasi Numerik (Metode Runge-Kutta Orde 4)</p>
-    <p>Perbandingan solusi analitik di atas terhadap integrasi numerik RK4 langsung dari sistem persamaan diferensial (Δ<i>t</i> = 0,002 s selama ${ST.Tg.toFixed(1)} s) menghasilkan galat maksimum:</p>
-    ${eq(`max |u<sub>analitik</sub> − u<sub>RK4</sub>| = ${rkErr.toExponential(1)} m`)}`;
+    <p><b>1. Ragam 1 (λ<sub>1</sub> = ${nf(lambda[0])}, ω<sub>1</sub> = ${W[0]} rad/s):</b> ${modeDesc(0)}</p>
+    <p><b>2. Ragam 2 (λ<sub>2</sub> = ${nf(lambda[1])}, ω<sub>2</sub> = ${W[1]} rad/s):</b> ${modeDesc(1)}</p>
+    <p>${statusText}</p>`;
 
   return (
-    step(1, 'Langkah 1', 'Dipengaruhi: m, k', 'Model Matematika & Persamaan Gerak', step1, true) +
-    step(2, 'Langkah 2', 'Dipengaruhi: m, k', 'Eliminasi & Persamaan Karakteristik', step2, false) +
+    step(1, 'Langkah 1', 'Dipengaruhi: m, k', 'Model Matematika & Persamaan Gerak', step1, false) +
+    step(2, 'Langkah 2', 'Dipengaruhi: m, k', 'Eliminasi, Nilai λ, & Frekuensi Alami', step2, false) +
     step(3, 'Langkah 3', 'Dipengaruhi: m, k', 'Solusi Umum Sistem', step3, false) +
-    step(4, 'Langkah 4', 'Dipengaruhi: kondisi awal & ragam', 'Kondisi Awal & Solusi Khusus', step4, true) +
-    step(5, 'Langkah 5', 'Dipengaruhi: semua indikator', 'Analisis Ragam Getar & Verifikasi Numerik', step5, false)
+    step(4, 'Langkah 4', 'Dipengaruhi: kondisi awal & ragam', 'Kondisi Awal & Solusi Khusus', step4, false) +
+    step(5, 'Langkah 5', 'Dipengaruhi: semua indikator', 'Analisis & Interpretasi Ragam Getar', step5, false)
   );
 }
