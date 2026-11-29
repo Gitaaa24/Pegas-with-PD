@@ -1,6 +1,3 @@
-/* =====================================================================
- * app.js — STATE, TEMA AURORA/TERANG, KONTROL INDIKATOR, CURSOR GLOW, & BIDIRECTIONAL iOS SCROLL
- * ===================================================================== */
 const $ = id => document.getElementById(id);
 const ORIG = { m1: 1, m2: 1, k1: 3, k2: 2 };
 const PRESET = {
@@ -21,6 +18,12 @@ const ST = {
   drag: null,
   Tg: 12.6,
   gr: null,
+  grCache: null,
+  grCacheMeta: null,
+  sceneBgCache: null,
+  sceneBgMeta: null,
+  gradCache: null,
+  dirty: true,
   dt: 0.016,
   trail: [],
   acc: 0,
@@ -36,11 +39,13 @@ const IC = [
   ['u2', 'u₂(0)', 'm'],
   ['v2', 'u₂′(0)', 'm/s']
 ];
+
+/* Rentang slider k1 & k2 hingga 200 N/m, serta input angka bebas hingga N > 0 */
 const PAR = [
-  ['m1', 'm₁', 'kg'],
-  ['m2', 'm₂', 'kg'],
-  ['k1', 'k₁', 'N/m'],
-  ['k2', 'k₂', 'N/m']
+  ['m1', 'm₁', 'kg', 0.2, 20, 0.1],
+  ['m2', 'm₂', 'kg', 0.2, 20, 0.1],
+  ['k1', 'k₁', 'N/m', 0.5, 200, 0.5],
+  ['k2', 'k₂', 'N/m', 0.5, 200, 0.5]
 ];
 const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
 
@@ -58,6 +63,10 @@ function applyTheme(theme) {
   if (pill && idx >= 0) pill.style.transform = `translateX(${idx * 100}%)`;
 
   try { localStorage.setItem('spring_theme', t); } catch (_) {}
+  ST.grCache = null;
+  ST.sceneBgCache = null;
+  ST.gradCache = null;
+  ST.dirty = true;
   if (ST.sol) {
     drawScene();
     drawGraph();
@@ -83,10 +92,10 @@ $('ics').innerHTML = IC.map(
 ).join('');
 
 $('pars').innerHTML = PAR.map(
-  ([k, lb, unit]) => `<div class="ic">
+  ([k, lb, unit, min, max, step]) => `<div class="ic">
     <label for="p_${k}">${lb} <small>${unit}</small></label>
-    <input type="range" id="sp_${k}" min="0.2" max="10" step="0.1">
-    <input type="number" id="p_${k}" step="any" min="0.05" inputmode="decimal">
+    <input type="range" id="sp_${k}" min="${min}" max="${max}" step="${step}">
+    <input type="number" id="p_${k}" step="any" min="0.01" inputmode="decimal">
   </div>`
 ).join('');
 
@@ -109,11 +118,11 @@ function syncInputs() {
     }
     if (num) num.value = +ST.I[k].toFixed(3);
   });
-  PAR.forEach(([k]) => {
+  PAR.forEach(([k, , , min, max]) => {
     const sl = $('sp_' + k);
     const num = $('p_' + k);
     if (sl) {
-      sl.value = clamp(ST.P[k], 0.2, 10);
+      sl.value = clamp(ST.P[k], min, max);
       updateSliderFill(sl);
     }
     if (num) num.value = +ST.P[k].toFixed(3);
@@ -135,7 +144,7 @@ function updateHeaderAndBadge() {
   }
 }
 
-/* ---- Bidirectional iOS Scroll Engine (Animasi saat Scroll Ke Bawah & Ke Atas) ---- */
+/* ---- Bidirectional iOS Scroll Engine (Ringan & Anti-Blank Safe) ---- */
 const ScrollEngine = (() => {
   const heroHd = $('hero-hd');
   const nav = $('nav');
@@ -147,6 +156,7 @@ const ScrollEngine = (() => {
   let inertia = 0;
   let ticking = false;
   let inertiaRaf = null;
+  let mobileObs = null;
 
   function collectTargets() {
     document.querySelectorAll('.prob-list li, .read-group').forEach(el => {
@@ -159,7 +169,36 @@ const ScrollEngine = (() => {
     ];
   }
 
+  function setupMobileObserver() {
+    if (!('IntersectionObserver' in window)) {
+      targets.forEach(el => el.classList.add('is-in'));
+      return;
+    }
+    if (!mobileObs) {
+      mobileObs = new IntersectionObserver(
+        entries => {
+          for (let i = 0; i < entries.length; i++) {
+            const ent = entries[i];
+            if (ent.isIntersecting) {
+              ent.target.classList.remove('from-bottom', 'from-top');
+              ent.target.classList.add('is-in');
+            }
+          }
+        },
+        { threshold: 0.05 }
+      );
+    }
+    for (let i = 0; i < targets.length; i++) {
+      mobileObs.observe(targets[i]);
+    }
+  }
+
   function syncVisibility(instantInView = false) {
+    document.documentElement.classList.add('js-anim');
+    if (IS_MOBILE) {
+      setupMobileObserver();
+      return;
+    }
     const vh = window.innerHeight || document.documentElement.clientHeight;
     if (REDUCED) {
       targets.forEach(el => {
@@ -174,7 +213,6 @@ const ScrollEngine = (() => {
       const el = targets[i];
       const rect = el.getBoundingClientRect();
 
-      // Masuk viewport dari bawah (scroll ke bawah) atau dari atas (scroll ke atas)
       if (rect.top < vh * 0.92 && rect.bottom > vh * 0.06) {
         if (!el.classList.contains('is-in')) {
           const delay = instantInView ? 0 : Math.min(enterOrder, 5) * 60;
@@ -184,14 +222,12 @@ const ScrollEngine = (() => {
           enterOrder++;
         }
       } else if (rect.top >= vh + 32) {
-        // Keluar ke bawah layar -> siap naik dari bawah saat di-scroll ke bawah
         if (el.classList.contains('is-in') || !el.classList.contains('from-bottom')) {
           el.style.setProperty('--stagger-d', '0ms');
           el.classList.remove('is-in', 'from-top');
           el.classList.add('from-bottom');
         }
       } else if (rect.bottom <= -32) {
-        // Keluar ke atas layar -> siap meluncur turun dari atas saat di-scroll ke atas
         if (el.classList.contains('is-in') || !el.classList.contains('from-top')) {
           el.style.setProperty('--stagger-d', '0ms');
           el.classList.remove('is-in', 'from-bottom');
@@ -235,8 +271,7 @@ const ScrollEngine = (() => {
       nav.style.setProperty('--scroll-p', progress.toFixed(4));
     }
 
-    if (!REDUCED) {
-      // Efek Large Title iOS yang halus baik saat turun maupun saat naik kembali ke atas
+    if (!REDUCED && !IS_MOBILE) {
       if (heroHd) {
         const p = clamp(y / 170, 0, 1);
         const shiftY = p * 22;
@@ -250,14 +285,13 @@ const ScrollEngine = (() => {
         aurora.style.transform = `translate3d(0, ${(-y * 0.06).toFixed(1)}px, 0)`;
       }
 
-      // Dorongan inersia pegas halus saat scroll atas/bawah
       if (Math.abs(dy) > 0.5) {
         inertia = clamp(inertia - dy * 0.065, -5.5, 5.5);
         if (!inertiaRaf) inertiaRaf = requestAnimationFrame(stepInertia);
       }
     }
 
-    syncVisibility(false);
+    if (!IS_MOBILE) syncVisibility(false);
   }
 
   window.addEventListener(
@@ -301,8 +335,28 @@ $('steps').addEventListener('click', e => {
   btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
 });
 
-/* ---- Hitung ulang & render seluruh indikator + 5 langkah ---- */
-function recompute(highlightSol = false) {
+/* ---- Penundaan Render Langkah 1-5 saat menggeser slider ---- */
+let heavyTimer = null;
+
+function runHeavySteps(highlightSol) {
+  if (!ST.sol) return;
+  const prevOpen = [...document.querySelectorAll('#steps .st')].map(d => d.classList.contains('is-open'));
+  $('steps').innerHTML = buildSteps(ST.sol, ST.mask);
+
+  if (prevOpen.length) {
+    document.querySelectorAll('#steps .st').forEach((d, i) => {
+      const isOpen = !!prevOpen[i];
+      d.classList.toggle('is-open', isOpen);
+      const btn = d.querySelector('.st-head');
+      if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+  }
+
+  armReveal();
+  if (highlightSol) pulseCard('solusi');
+}
+
+function recompute(highlightSol = false, deferSteps = false) {
   const err = checkInputs(ST.P, ST.I);
   const box = $('msg');
   if (err) {
@@ -314,30 +368,18 @@ function recompute(highlightSol = false) {
   }
   if (box) box.hidden = true;
 
-  const prevOpen = [...document.querySelectorAll('#steps .st')].map(d => d.classList.contains('is-open'));
-
   ST.sol = solveSystem(ST.P, ST.I);
-  ST.Tg = clamp((2 * 2 * Math.PI) / ST.sol.w[0], 6, 40);
+  ST.Tg = clamp((2 * 2 * Math.PI) / ST.sol.w[0], 2, 40);
   buildGraph();
   updateHeaderAndBadge();
+  ST.dirty = true;
 
-  const e = rk4Check(ST.sol, ST.Tg);
-  $('steps').innerHTML = buildSteps(ST.sol, e, ST.mask);
-
-  if (prevOpen.length) {
-    document.querySelectorAll('#steps .st').forEach((d, i) => {
-      const isOpen = !!prevOpen[i];
-      d.classList.toggle('is-open', isOpen);
-      const btn = d.querySelector('.st-head');
-      if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
+  clearTimeout(heavyTimer);
+  if (deferSteps) {
+    heavyTimer = setTimeout(() => runHeavySteps(highlightSol), 110);
+  } else {
+    runHeavySteps(highlightSol);
   }
-
-  if ($('verif')) {
-    $('verif').textContent = `Verifikasi: solusi analitik vs integrasi numerik RK4 — selisih maks. ${e.toExponential(1)} m.`;
-  }
-  armReveal();
-  if (highlightSol) pulseCard('solusi');
   return true;
 }
 
@@ -345,6 +387,7 @@ function restart() {
   ST.tA = 0;
   ST.playing = true;
   ST.trail = [];
+  ST.dirty = true;
   if ($('play')) $('play').textContent = '⏸ Jeda';
 }
 
@@ -353,17 +396,17 @@ IC.forEach(([k]) => {
   const sl = $('s_' + k);
   const num = $('n_' + k);
 
-  const applyVal = (v, fromSlider) => {
+  const applyVal = (v, fromSlider, isDragging = false) => {
     const clean = Math.round(v * 1000) / 1000;
     ST.I[k] = clean;
     sl.value = clamp(clean, -3, 3);
     updateSliderFill(sl);
     if (fromSlider || document.activeElement !== num) num.value = clean;
-    if (recompute(false)) restart();
+    if (recompute(false, isDragging)) restart();
   };
 
-  sl.addEventListener('input', e => applyVal(+e.target.value, true));
-  sl.addEventListener('change', e => applyVal(+e.target.value, true));
+  sl.addEventListener('input', e => applyVal(+e.target.value, true, true));
+  sl.addEventListener('change', e => applyVal(+e.target.value, true, false));
   sl.addEventListener(
     'wheel',
     e => {
@@ -371,7 +414,7 @@ IC.forEach(([k]) => {
       const step = parseFloat(sl.step) || 0.05;
       const dir = e.deltaY < 0 ? 1 : -1;
       const next = clamp((parseFloat(sl.value) || 0) + dir * step, parseFloat(sl.min), parseFloat(sl.max));
-      applyVal(next, true);
+      applyVal(next, true, false);
     },
     { passive: false }
   );
@@ -380,7 +423,7 @@ IC.forEach(([k]) => {
     const raw = e.target.value.trim();
     const v = raw === '' || raw === '-' ? NaN : +raw;
     if (Number.isFinite(v)) {
-      applyVal(v, false);
+      applyVal(v, false, false);
     } else if (raw !== '' && raw !== '-') {
       if ($('msg')) {
         $('msg').textContent = '⚠ Isi kondisi awal dengan angka yang valid.';
@@ -390,35 +433,35 @@ IC.forEach(([k]) => {
   });
 });
 
-/* ---- Listener Massa & Konstanta Pegas (Slider, Angka, & Scroll Wheel) ---- */
-PAR.forEach(([k]) => {
+/* ---- Listener Massa & Konstanta Pegas (k1, k2 hingga N) ---- */
+PAR.forEach(([k, , , min, max]) => {
   const sl = $('sp_' + k);
   const num = $('p_' + k);
 
-  const applyPar = (v, fromSlider) => {
+  const applyPar = (v, fromSlider, isDragging = false) => {
     const clean = Math.round(v * 1000) / 1000;
     ST.P[k] = clean;
-    sl.value = clamp(clean, 0.2, 10);
+    sl.value = clamp(clean, min, max);
     updateSliderFill(sl);
     if (fromSlider || document.activeElement !== num) num.value = clean;
     if (clean > 0) {
-      if (recompute(false)) restart();
+      if (recompute(false, isDragging)) restart();
     } else if ($('msg')) {
       $('msg').textContent = `⚠ Parameter ${k} harus berupa angka positif (> 0).`;
       $('msg').hidden = false;
     }
   };
 
-  sl.addEventListener('input', e => applyPar(+e.target.value, true));
-  sl.addEventListener('change', e => applyPar(+e.target.value, true));
+  sl.addEventListener('input', e => applyPar(+e.target.value, true, true));
+  sl.addEventListener('change', e => applyPar(+e.target.value, true, false));
   sl.addEventListener(
     'wheel',
     e => {
       e.preventDefault();
       const step = parseFloat(sl.step) || 0.1;
       const dir = e.deltaY < 0 ? 1 : -1;
-      const next = clamp((parseFloat(sl.value) || 1) + dir * step, parseFloat(sl.min), parseFloat(sl.max));
-      applyPar(next, true);
+      const next = clamp((parseFloat(sl.value) || min) + dir * step, min, max);
+      applyPar(next, true, false);
     },
     { passive: false }
   );
@@ -428,7 +471,7 @@ PAR.forEach(([k]) => {
     const v = raw === '' ? NaN : +raw;
     ST.P[k] = v;
     if (Number.isFinite(v) && v > 0) {
-      applyPar(v, false);
+      applyPar(v, false, false);
     } else if ($('msg')) {
       $('msg').textContent = `⚠ Parameter ${k} harus berupa angka positif (> 0).`;
       $('msg').hidden = false;
@@ -444,7 +487,7 @@ document.querySelectorAll('[data-p]').forEach(b => {
     ST.mask = [1, 1];
     setModeUI('t');
     syncInputs();
-    if (recompute(true)) {
+    if (recompute(true, false)) {
       restart();
       ringBoth(true);
       pulseCard('ctrl');
@@ -456,7 +499,7 @@ document.querySelectorAll('[data-p]').forEach(b => {
 $('orig').onclick = () => {
   ST.P = { ...ORIG };
   syncInputs();
-  if (recompute(true)) {
+  if (recompute(true, false)) {
     restart();
     ringBoth(false);
     pulseCard('ctrl');
@@ -477,7 +520,7 @@ document.querySelectorAll('#modes button').forEach(b => {
     const m = b.dataset.m;
     ST.mask = m === 't' ? [1, 1] : m === '1' ? [1, 0] : [0, 1];
     setModeUI(m);
-    if (recompute(true)) {
+    if (recompute(true, false)) {
       restart();
       ringBoth(false);
     }
@@ -500,6 +543,8 @@ document.querySelectorAll('#gmode button').forEach((b, idx) => {
           : `<span><i style="background:var(--m1)"></i>u₁(t)</span>
              <span><i style="background:var(--m2)"></i>u₂(t)</span>`;
     }
+    ST.grCache = null;
+    ST.dirty = true;
     drawGraph();
   };
 });
@@ -513,18 +558,21 @@ function ringBoth(c) {
     if (c) fxBurst(x, y, COL[i], 8);
   });
   ST.pulse = [1, 1];
+  ST.dirty = true;
 }
 
 $('play').onclick = () => {
   ST.playing = !ST.playing;
   $('play').textContent = ST.playing ? '⏸ Jeda' : '▶ Lanjutkan';
+  ST.dirty = true;
 };
 $('rst').onclick = () => {
   restart();
   ringBoth(true);
 };
 $('spd').onchange = e => { ST.speed = +e.target.value; };
-$('tr').onchange = e => { ST.trailOn = e.target.checked; ST.trail = []; };
+$('vv').onchange = () => { ST.dirty = true; };
+$('tr').onchange = e => { ST.trailOn = e.target.checked; ST.trail = []; ST.dirty = true; };
 
 $('openAll').onclick = () => {
   document.querySelectorAll('#steps .st').forEach(d => {
@@ -571,6 +619,7 @@ function down(e) {
 
   if (hit < 0) {
     fxRing(p.x, p.y, P.m2, 42);
+    ST.dirty = true;
     return;
   }
 
@@ -586,6 +635,7 @@ function down(e) {
   $('cv').classList.add('drag');
   fxRing(CX, EQ[hit] + PX * cur[hit], COL[hit], 54);
   ST.pulse[hit] = 1;
+  ST.dirty = true;
   buzz(8);
 }
 
@@ -609,11 +659,12 @@ function move(e) {
     updateSliderFill(sl);
   }
   if ($('n_u' + (i + 1))) $('n_u' + (i + 1)).value = rounded;
+  ST.dirty = true;
 
   const now = performance.now();
   if (now - lastDragRender > 60) {
     lastDragRender = now;
-    recompute(false);
+    recompute(false, true);
   }
 }
 
@@ -627,11 +678,12 @@ function up() {
   $('cv').classList.remove('drag');
   ST.I = { u1: u[0], v1: 0, u2: u[1], v2: 0 };
   syncInputs();
-  if (recompute(true)) restart();
+  if (recompute(true, false)) restart();
 
   fxRing(CX, EQ[i] + PX * u[i], COL[i], 88);
   fxBurst(CX, EQ[i] + PX * u[i], COL[i], 10);
   ST.pulse[i] = 1;
+  ST.dirty = true;
   buzz(12);
 }
 
@@ -663,30 +715,49 @@ if ('IntersectionObserver' in window) {
   secs.forEach(s => s && nio.observe(s));
 }
 
-/* ---- Loop animasi 60fps ---- */
+/* ---- Loop animasi 60fps (Hemat daya & Zero-Reflow) ---- */
 let last = null;
 function tick(ts) {
   if (last === null) last = ts;
   const dt = Math.min((ts - last) / 1000, 0.1);
   last = ts;
   ST.dt = dt;
+
   if (ST.sol) {
-    if (ST.playing && !ST.drag) ST.tA += dt * ST.speed;
-    stepFX(dt);
-    drawScene();
-    drawGraph();
+    const isAnimating = ST.playing && !ST.drag;
+    const hasFx =
+      FX.length > 0 ||
+      ST.pulse[0] > 0.001 ||
+      ST.pulse[1] > 0.001 ||
+      Math.abs(ST.massScale[0] - (ST.drag?.i === 0 ? 1.055 : 1)) > 0.001 ||
+      Math.abs(ST.massScale[1] - (ST.drag?.i === 1 ? 1.055 : 1)) > 0.001;
+
+    if (isAnimating || ST.drag || hasFx || ST.dirty) {
+      if (isAnimating) ST.tA += dt * ST.speed;
+      stepFX(dt);
+      drawScene();
+      drawGraph();
+      ST.dirty = false;
+    }
   }
   requestAnimationFrame(tick);
 }
 
 window.addEventListener('resize', () => {
-  if (ST.sol) drawGraph();
+  if (typeof updateCanvasMetrics === 'function') updateCanvasMetrics();
+  ST.grCache = null;
+  ST.sceneBgCache = null;
+  ST.dirty = true;
+  if (ST.sol) {
+    drawScene();
+    drawGraph();
+  }
   ScrollEngine.refresh(true);
 });
 
-/* ---- Luxury Cursor Glow (Spring-Damped Ambient & Card Edge Sheen) ---- */
+/* ---- Luxury Cursor Glow (Desktop Only) ---- */
 (() => {
-  if (REDUCED || (window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
+  if (REDUCED || IS_MOBILE) return;
 
   let glowEl = $('cursor-glow');
   if (!glowEl) {
@@ -742,8 +813,9 @@ window.addEventListener('resize', () => {
   requestAnimationFrame(renderCursorGlow);
 })();
 
+if (typeof updateCanvasMetrics === 'function') updateCanvasMetrics();
 syncInputs();
 setModeUI('t');
-recompute(false);
+recompute(false, false);
 ScrollEngine.refresh(true);
 requestAnimationFrame(tick);
