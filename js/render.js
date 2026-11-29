@@ -1,9 +1,7 @@
-/* =====================================================================
- * render.js — KANVAS SIMULASI PEGAS & GRAFIK (Mendukung Mode Terang & Aurora UI)
- * ===================================================================== */
 const CW = 360, CH = 500, TOP = 64, EQ = [198, 348], PX = 38, BH = 46, BW = 108, CX = 192;
 const SUBS = ['₁', '₂'];
 const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IS_MOBILE = window.matchMedia && matchMedia('(pointer: coarse)').matches;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const isAurora = () => document.documentElement.dataset.theme === 'aurora';
@@ -88,16 +86,29 @@ function massXY(i) {
   return [CX, EQ[i] + PX * c[i]];
 }
 
+let cachedCvW = 0;
+let cachedGrW = 0;
+function updateCanvasMetrics() {
+  const cv = $('cv');
+  if (cv && cv.parentElement) {
+    cachedCvW = Math.min(cv.parentElement.clientWidth - 8, 424);
+  }
+  const gr = $('gr');
+  if (gr) {
+    cachedGrW = gr.clientWidth || 600;
+  }
+}
+
 function fitCanvas(cv, w, h) {
-  const d = window.devicePixelRatio || 1;
+  const d = Math.min(window.devicePixelRatio || 1, 2);
   const pw = Math.round(w * d);
   const ph = Math.round(h * d);
   if (cv.width !== pw || cv.height !== ph) {
     cv.width = pw;
     cv.height = ph;
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
   }
-  cv.style.width = w + 'px';
-  cv.style.height = h + 'px';
   return d;
 }
 
@@ -108,13 +119,15 @@ function spring(g, x, y1, y2, color) {
   const amp = 12;
   g.save();
   g.strokeStyle = color;
-  if (isAurora()) {
-    g.shadowColor = color;
-    g.shadowBlur = 9;
-  } else {
-    g.shadowColor = 'rgba(0,0,0,0.08)';
-    g.shadowBlur = 4;
-    g.shadowOffsetY = 2;
+  if (!IS_MOBILE) {
+    if (isAurora()) {
+      g.shadowColor = color;
+      g.shadowBlur = 9;
+    } else {
+      g.shadowColor = 'rgba(0,0,0,0.08)';
+      g.shadowBlur = 4;
+      g.shadowOffsetY = 2;
+    }
   }
   g.lineWidth = 2.6;
   g.lineJoin = 'round';
@@ -165,43 +178,46 @@ function currentState() {
   return [r.u1, r.u2, r.v1, r.v2];
 }
 
+const _domCache = {};
+function setTextCached(id, val) {
+  if (_domCache[id] === val) return;
+  _domCache[id] = val;
+  const el = $(id);
+  if (el) el.textContent = val;
+}
+
 function setSpringBadge(id, dl) {
   const el = $(id);
   if (!el) return;
+  let txt = 'Netral';
+  let cls = 'st-pill';
   if (dl > 0.005) {
-    el.textContent = 'Meregang';
-    el.className = 'st-pill stretch';
+    txt = 'Meregang';
+    cls = 'st-pill stretch';
   } else if (dl < -0.005) {
-    el.textContent = 'Tertekan';
-    el.className = 'st-pill compress';
-  } else {
-    el.textContent = 'Netral';
-    el.className = 'st-pill';
+    txt = 'Tertekan';
+    cls = 'st-pill compress';
   }
+  const key = cls + '|' + txt;
+  if (_domCache[id] === key) return;
+  _domCache[id] = key;
+  el.textContent = txt;
+  el.className = cls;
 }
 
-function drawScene() {
-  const cv = $('cv');
-  const w = Math.min(cv.parentElement.clientWidth - 8, 424);
-  const h = (w * CH) / CW;
-  const d = fitCanvas(cv, w, h);
+function renderStaticSceneBg(w, h, d) {
+  if (!ST.sceneBgCache) ST.sceneBgCache = document.createElement('canvas');
+  ST.sceneBgCache.width = Math.round(w * d);
+  ST.sceneBgCache.height = Math.round(h * d);
+  ST.sceneBgMeta = { w, h, d, theme: document.documentElement.dataset.theme };
+
+  const g = ST.sceneBgCache.getContext('2d');
   const s = w / CW;
-  const g = cv.getContext('2d');
   const P = pal();
-  const COL = [P.m1, P.m2];
 
   g.setTransform(s * d, 0, 0, s * d, 0, 0);
   g.clearRect(0, 0, CW, CH);
 
-  const [u1, u2, v1, v2] = currentState();
-  const dl1 = u1;
-  const dl2 = u2 - u1;
-  const U = [u1, u2];
-  const V = [v1, v2];
-  const y = [EQ[0] + PX * u1, EQ[1] + PX * u2];
-  const now = performance.now() / 1000;
-
-  // Penopang langit-langit
   g.fillStyle = P.ceilBg;
   g.beginPath();
   g.roundRect(CX - 94, TOP - 16, 188, 16, [6, 6, 0, 0]);
@@ -228,7 +244,6 @@ function drawScene() {
   g.textAlign = 'right';
   g.fillText('PENOPANG', CW - 14, TOP - 6);
 
-  // Garis posisi setimbang
   g.setLineDash([5, 5]);
   g.strokeStyle = P.zero;
   g.lineWidth = 1.1;
@@ -245,7 +260,69 @@ function drawScene() {
   g.textAlign = 'left';
   EQ.forEach((e, i) => g.fillText('setimbang u' + SUBS[i] + ' = 0', 22, e - 6));
 
-  // Jejak gerak
+  arrow(g, 18, TOP + 6, TOP + 52, P.mut);
+  g.fillStyle = P.mut;
+  g.font = '600 11px "SF Mono",ui-monospace,monospace';
+  g.textAlign = 'left';
+  g.fillText('+u', 26, TOP + 36);
+}
+
+function getMassGradients(g) {
+  const theme = document.documentElement.dataset.theme;
+  if (ST.gradCache && ST.gradCache.theme === theme) return ST.gradCache.grads;
+
+  const g0 = g.createLinearGradient(0, -BH / 2, 0, BH / 2);
+  const g1 = g.createLinearGradient(0, -BH / 2, 0, BH / 2);
+  if (theme === 'aurora') {
+    g0.addColorStop(0, '#fb7185');
+    g0.addColorStop(1, '#c026d3');
+    g1.addColorStop(0, '#38bdf8');
+    g1.addColorStop(1, '#4f46e5');
+  } else {
+    g0.addColorStop(0, '#ff3b64');
+    g0.addColorStop(1, '#e01e48');
+    g1.addColorStop(0, '#0a84ff');
+    g1.addColorStop(1, '#0066cc');
+  }
+  ST.gradCache = { theme, grads: [g0, g1] };
+  return ST.gradCache.grads;
+}
+
+function drawScene() {
+  const cv = $('cv');
+  if (!cachedCvW) updateCanvasMetrics();
+  const w = cachedCvW || 360;
+  const h = (w * CH) / CW;
+  const d = fitCanvas(cv, w, h);
+  const s = w / CW;
+  const g = cv.getContext('2d');
+  const P = pal();
+  const COL = [P.m1, P.m2];
+
+  if (
+    !ST.sceneBgCache ||
+    !ST.sceneBgMeta ||
+    ST.sceneBgMeta.w !== w ||
+    ST.sceneBgMeta.d !== d ||
+    ST.sceneBgMeta.theme !== document.documentElement.dataset.theme
+  ) {
+    renderStaticSceneBg(w, h, d);
+  }
+
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.drawImage(ST.sceneBgCache, 0, 0, w, h);
+
+  g.setTransform(s * d, 0, 0, s * d, 0, 0);
+
+  const [u1, u2, v1, v2] = currentState();
+  const dl1 = u1;
+  const dl2 = u2 - u1;
+  const U = [u1, u2];
+  const V = [v1, v2];
+  const y = [EQ[0] + PX * u1, EQ[1] + PX * u2];
+  const now = performance.now() / 1000;
+
   if (ST.trailOn && !REDUCED) {
     if (ST.playing && !ST.drag) {
       ST.acc += ST.dt;
@@ -269,7 +346,6 @@ function drawScene() {
     g.globalAlpha = 1;
   }
 
-  // Pegas + Label k_i dan pertambahan panjang ΔL_i
   const L1 = y[0] - BH / 2 - TOP;
   const R1 = EQ[0] - BH / 2 - TOP;
   const L2 = y[1] - y[0] - BH;
@@ -291,7 +367,7 @@ function drawScene() {
   g.fillText('ΔL₁=' + fmtSigned(dl1), CX - 18, mid1 + 12);
   g.fillText('ΔL₂=' + fmtSigned(dl2), CX - 18, mid2 + 12);
 
-  // Blok Massa
+  const grads = getMassGradients(g);
   for (let i = 0; i < 2; i++) {
     const act = ST.drag && ST.drag.i === i;
     const targetScale = act ? 1.055 : 1 + ST.pulse[i] * 0.03;
@@ -302,34 +378,18 @@ function drawScene() {
     g.translate(CX, y[i]);
     g.scale(sc, sc);
 
-    if (isAurora()) {
-      g.shadowColor = i === 0 ? 'rgba(244, 63, 94, 0.42)' : 'rgba(56, 189, 248, 0.42)';
-      g.shadowBlur = act ? 24 : 15;
-    } else {
-      g.shadowColor = act ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.13)';
-      g.shadowBlur = act ? 20 : 12;
-      g.shadowOffsetY = act ? 8 : 4;
+    if (!IS_MOBILE) {
+      if (isAurora()) {
+        g.shadowColor = i === 0 ? 'rgba(244, 63, 94, 0.42)' : 'rgba(56, 189, 248, 0.42)';
+        g.shadowBlur = act ? 24 : 15;
+      } else {
+        g.shadowColor = act ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.13)';
+        g.shadowBlur = act ? 20 : 12;
+        g.shadowOffsetY = act ? 8 : 4;
+      }
     }
 
-    const gr = g.createLinearGradient(0, -BH / 2, 0, BH / 2);
-    if (isAurora()) {
-      if (i === 0) {
-        gr.addColorStop(0, '#fb7185');
-        gr.addColorStop(1, '#c026d3');
-      } else {
-        gr.addColorStop(0, '#38bdf8');
-        gr.addColorStop(1, '#4f46e5');
-      }
-    } else {
-      if (i === 0) {
-        gr.addColorStop(0, '#ff3b64');
-        gr.addColorStop(1, '#e01e48');
-      } else {
-        gr.addColorStop(0, '#0a84ff');
-        gr.addColorStop(1, '#0066cc');
-      }
-    }
-    g.fillStyle = gr;
+    g.fillStyle = grads[i];
     g.beginPath();
     g.roundRect(-BW / 2, -BH / 2, BW, BH, 12);
     g.fill();
@@ -341,7 +401,6 @@ function drawScene() {
     g.roundRect(-BW / 2 + 0.5, -BH / 2 + 0.5, BW - 1, BH - 1, 11.5);
     g.stroke();
 
-    // Pegangan tarik
     g.strokeStyle = 'rgba(255, 255, 255, 0.5)';
     g.lineWidth = 1.8;
     g.lineCap = 'round';
@@ -359,7 +418,6 @@ function drawScene() {
     g.fillText('m' + SUBS[i] + ' = ' + ST.P['m' + (i + 1)], 8, 0.5);
     g.restore();
 
-    // Panah simpangan & label
     arrow(g, CX + BW / 2 + 20, EQ[i], y[i], COL[i]);
     g.fillStyle = COL[i];
     g.font = '600 11px "SF Mono",ui-monospace,monospace';
@@ -376,7 +434,6 @@ function drawScene() {
     ST.pulse[i] = Math.max(0, ST.pulse[i] - ST.dt * 2.6);
   }
 
-  // Petunjuk tarik
   if (!ST.touched && !REDUCED) {
     const b = Math.sin(now * 3.5) * 3.5;
     g.fillStyle = P.m2;
@@ -388,13 +445,6 @@ function drawScene() {
   }
 
   drawFX(g);
-
-  // Sumbu +u dan waktu
-  arrow(g, 18, TOP + 6, TOP + 52, P.mut);
-  g.fillStyle = P.mut;
-  g.font = '600 11px "SF Mono",ui-monospace,monospace';
-  g.textAlign = 'left';
-  g.fillText('+u', 26, TOP + 36);
 
   g.fillStyle = P.ink;
   g.font = '600 12.5px "SF Mono",ui-monospace,monospace';
@@ -408,20 +458,25 @@ function drawScene() {
     g.fillText('Ragam ' + (i + 1) + ' · ω = ' + ST.sol.w[i].toFixed(3), CW - 14, 40);
   }
 
-  // Update telemetri DOM
   const r = currentState();
-  ['u1', 'u2', 'v1', 'v2'].forEach((k, i) => {
-    if ($('r_' + k)) $('r_' + k).textContent = r[i].toFixed(3);
-  });
-  if ($('r_dl1')) $('r_dl1').textContent = (dl1 >= 0 ? '+' : '') + dl1.toFixed(3);
-  if ($('r_dl2')) $('r_dl2').textContent = (dl2 >= 0 ? '+' : '') + dl2.toFixed(3);
+  setTextCached('r_u1', r[0].toFixed(3));
+  setTextCached('r_u2', r[1].toFixed(3));
+  setTextCached('r_v1', r[2].toFixed(3));
+  setTextCached('r_v2', r[3].toFixed(3));
+  setTextCached('r_dl1', (dl1 >= 0 ? '+' : '') + dl1.toFixed(3));
+  setTextCached('r_dl2', (dl2 >= 0 ? '+' : '') + dl2.toFixed(3));
   setSpringBadge('st_dl1', dl1);
   setSpringBadge('st_dl2', dl2);
 }
 
-/* ---- Grafik u(t) dan ΔL(t) ---- */
 function buildGraph() {
-  const N = 600, t = [], u1Arr = [], u2Arr = [], dl1Arr = [], dl2Arr = [], S = ST.sol;
+  const N = IS_MOBILE ? 420 : 600;
+  const t = new Float64Array(N + 1);
+  const u1Arr = new Float64Array(N + 1);
+  const u2Arr = new Float64Array(N + 1);
+  const dl1Arr = new Float64Array(N + 1);
+  const dl2Arr = new Float64Array(N + 1);
+  const S = ST.sol;
   let maxU = 0, maxDL = 0;
 
   for (let i = 0; i <= N; i++) {
@@ -429,11 +484,11 @@ function buildGraph() {
     const e = evalSol(S, tt, ST.mask);
     const d1 = e.u1;
     const d2 = e.u2 - e.u1;
-    t.push(tt);
-    u1Arr.push(e.u1);
-    u2Arr.push(e.u2);
-    dl1Arr.push(d1);
-    dl2Arr.push(d2);
+    t[i] = tt;
+    u1Arr[i] = e.u1;
+    u2Arr[i] = e.u2;
+    dl1Arr[i] = d1;
+    dl2Arr[i] = d2;
     maxU = Math.max(maxU, Math.abs(e.u1), Math.abs(e.u2));
     maxDL = Math.max(maxDL, Math.abs(d1), Math.abs(d2));
   }
@@ -447,15 +502,22 @@ function buildGraph() {
     limU: Math.max(maxU * 1.15, 0.5),
     limDL: Math.max(maxDL * 1.15, 0.5)
   };
+  ST.grCache = null;
 }
 
-function drawGraph() {
-  if (!ST.gr) return;
-  const cv = $('gr');
-  const w = cv.clientWidth || 600;
-  const h = 250;
-  const d = fitCanvas(cv, w, h);
-  const g = cv.getContext('2d');
+function renderStaticGraphLayer(w, h, d) {
+  if (!ST.grCache) ST.grCache = document.createElement('canvas');
+  ST.grCache.width = Math.round(w * d);
+  ST.grCache.height = Math.round(h * d);
+  ST.grCacheMeta = {
+    w,
+    h,
+    d,
+    mode: ST.graphMode,
+    theme: document.documentElement.dataset.theme
+  };
+
+  const g = ST.grCache.getContext('2d');
   const P = pal();
   const isDL = ST.graphMode === 'dl';
   const arr1 = isDL ? ST.gr.dl1 : ST.gr.u1;
@@ -517,7 +579,7 @@ function drawGraph() {
   [[arr1, P.m1], [arr2, P.m2]].forEach(([arr, c]) => {
     g.save();
     g.strokeStyle = c;
-    if (isAurora()) {
+    if (isAurora() && !IS_MOBILE) {
       g.shadowColor = c;
       g.shadowBlur = 7;
     }
@@ -528,8 +590,40 @@ function drawGraph() {
     g.stroke();
     g.restore();
   });
+}
+
+function drawGraph() {
+  if (!ST.gr) return;
+  const cv = $('gr');
+  if (!cachedGrW) updateCanvasMetrics();
+  const w = cachedGrW || 600;
+  const h = 250;
+  const d = fitCanvas(cv, w, h);
+
+  if (
+    !ST.grCache ||
+    !ST.grCacheMeta ||
+    ST.grCacheMeta.w !== w ||
+    ST.grCacheMeta.d !== d ||
+    ST.grCacheMeta.mode !== ST.graphMode ||
+    ST.grCacheMeta.theme !== document.documentElement.dataset.theme
+  ) {
+    renderStaticGraphLayer(w, h, d);
+  }
+
+  const g = cv.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.drawImage(ST.grCache, 0, 0, w, h);
 
   if (!ST.drag) {
+    const P = pal();
+    const isDL = ST.graphMode === 'dl';
+    const lim = isDL ? ST.gr.limDL : ST.gr.limU;
+    const L = 48, R = 12, T = 12, B = 30;
+    const X = x => L + ((w - L - R) * x) / ST.Tg;
+    const Y = v => T + (h - T - B) * (1 - (v + lim) / (2 * lim));
+
     const tc = ST.tA % ST.Tg;
     const e = evalSol(ST.sol, tc, ST.mask);
     const v1 = e.u1;
