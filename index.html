@@ -19,9 +19,8 @@
   <header class="top" id="top-hero">
     <div class="wrap hd" id="hero-hd">
       <div>
-        <p class="eyebrow">Persamaan Diferensial Linear Orde Tinggi · Bab 4.2</p>
+        <p class="eyebrow">Persamaan Diferensial Linear Orde Tinggi </p>
         <h1>Sistem Dua Massa–Dua Pegas</h1>
-        <p class="sub">Simulasi interaktif dan penyelesaian langkah demi langkah untuk Soal 39 (Gambar 4.2.4).</p>
       </div>
 
       <div class="hd-right">
@@ -53,20 +52,6 @@
     </div>
     <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   </nav>
-
-  <main class="wrap">
-    <section class="card problem ios-reveal" id="soal">
-      <h2>Rumusan Soal (Butir 1–5)</h2>
-      <p>Dua massa digantung berurutan pada pegas <i>k</i><sub>1</sub> dan <i>k</i><sub>2</sub> tanpa redaman. Simpangan <i>u</i><sub>1</sub>, <i>u</i><sub>2</sub> diukur dari posisi setimbang (positif ke bawah).</p>
-      <ol class="prob-list">
-        <li><b>Persamaan Gerak:</b> Tunjukkan <i>u</i><sub>1</sub>″ + 5<i>u</i><sub>1</sub> = 2<i>u</i><sub>2</sub> dan <i>u</i><sub>2</sub>″ + 2<i>u</i><sub>2</sub> = 2<i>u</i><sub>1</sub> (untuk <i>m</i><sub>1</sub> = <i>m</i><sub>2</sub> = 1, <i>k</i><sub>1</sub> = 3, <i>k</i><sub>2</sub> = 2).</li>
-        <li><b>Eliminasi &amp; Solusi Umum:</b> Eliminasi <i>u</i><sub>2</sub> → <i>u</i><sub>1</sub><sup>(4)</sup> + 7<i>u</i><sub>1</sub>″ + 6<i>u</i><sub>1</sub> = 0, lalu tentukan solusi umumnya.</li>
-        <li><b>Kondisi Awal Kasus 1:</b> Selesaikan sistem jika dilepas dari diam pada <i>u</i><sub>1</sub>(0) = 1 dan <i>u</i><sub>2</sub>(0) = 2.</li>
-        <li><b>Kondisi Awal Kasus 2:</b> Selesaikan sistem jika dilepas dari diam pada <i>u</i><sub>1</sub>(0) = −2 dan <i>u</i><sub>2</sub>(0) = 1.</li>
-        <li><b>Interpretasi Ragam Getar:</b> Tafsirkan karakteristik fisis kedua ragam getar (mode) utama sistem.</li>
-      </ol>
-    </section>
-
     <div class="layout">
       <section class="card ios-reveal" id="sim">
         <h2>Simulasi Interaktif</h2>
@@ -154,7 +139,7 @@
 
           <div class="ctrl-block">
             <div class="ctrl-head-row">
-              <span class="ctrl-lbl">Massa (m) &amp; Konstanta Pegas (k)</span>
+              <span class="ctrl-lbl">Massa (m) &amp; Konstanta Pegas (k hingga N)</span>
               <button type="button" id="orig" class="btn-mini">↺ Bawaan Soal</button>
             </div>
             <div id="pars"></div>
@@ -177,7 +162,6 @@
             <span><i style="background:var(--m2)"></i>u₂(t)</span>
           </div>
           <canvas id="gr"></canvas>
-          <p class="note" id="verif"></p>
         </section>
       </div>
     </div>
@@ -186,7 +170,7 @@
       <div class="sol-head">
         <div>
           <h2>Penyelesaian Langkah demi Langkah (1–5)</h2>
-          <p class="note" style="margin-top:2px">Otomatis menghitung ulang seluruh persamaan setiap kali indikator kondisi awal, massa, konstanta pegas, atau ragam diubah.</p>
+          <p class="note" style="margin-top:2px">Otomatis menghitung ulang seluruh persamaan (termasuk akar karakteristik λ = r²) setiap kali indikator diubah.</p>
         </div>
         <div class="sol-badge" id="sol-badge"></div>
       </div>
