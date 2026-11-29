@@ -1,6 +1,3 @@
-/* =====================================================================
- * solution.js — PENYELESAIAN ANALITIK + VERIFIKASI NUMERIK (tanpa DOM)
- * ===================================================================== */
 function checkInputs(P, I) {
   for (const [k, v] of Object.entries(P)) {
     if (!Number.isFinite(v) || v <= 0) return `Parameter ${k} harus berupa angka positif (> 0).`;
@@ -20,9 +17,10 @@ function solveSystem(P, I) {
   const D = b * b - 4 * a * c;
   const sq = Math.sqrt(D);
 
-  const s = [(b - sq) / (2 * a), (b + sq) / (2 * a)]; // s_i = w_i^2
+  const lambda = [(-b + sq) / (2 * a), (-b - sq) / (2 * a)]; 
+  const s = [-lambda[0], -lambda[1]]; 
   const w = s.map(Math.sqrt);
-  const rho = s.map(si => (K - m1 * si) / k2); // u2 = rho * u1 pada tiap ragam
+  const rho = s.map(si => (K - m1 * si) / k2); 
 
   const u1pp = (-K * I.u1 + k2 * I.u2) / m1;
   const u1ppp = (-K * I.v1 + k2 * I.v2) / m1;
@@ -33,7 +31,7 @@ function solveSystem(P, I) {
   const B1 = (I.v1 * w[1] ** 3 + w[1] * u1ppp) / det;
   const B2 = (-w[0] * u1ppp - w[0] ** 3 * I.v1) / det;
 
-  return { P, I, a, b, c, D, s, w, rho, A: [A1, A2], B: [B1, B2], u1pp, u1ppp };
+  return { P, I, a, b, c, D, lambda, s, w, rho, A: [A1, A2], B: [B1, B2], u1pp, u1ppp };
 }
 
 function evalSol(S, t, mask = [1, 1]) {
@@ -51,26 +49,4 @@ function evalSol(S, t, mask = [1, 1]) {
     v2 += S.rho[i] * v;
   }
   return { u1, u2, v1, v2 };
-}
-
-function rk4Check(S, T, dt = 0.002) {
-  const { m1, m2, k1, k2 } = S.P;
-  const K = k1 + k2;
-  const f = y => [y[2], y[3], (-K * y[0] + k2 * y[1]) / m1, (-k2 * (y[1] - y[0])) / m2];
-  let y = [S.I.u1, S.I.u2, S.I.v1, S.I.v2];
-  let err = 0;
-  const n = Math.ceil(T / dt);
-  const h = T / n;
-  const add = (p, q, c) => p.map((x, i) => x + c * q[i]);
-
-  for (let j = 0; j < n; j++) {
-    const k1_ = f(y);
-    const k2_ = f(add(y, k1_, h / 2));
-    const k3_ = f(add(y, k2_, h / 2));
-    const k4_ = f(add(y, k3_, h));
-    y = y.map((x, i) => x + (h / 6) * (k1_[i] + 2 * k2_[i] + 2 * k3_[i] + k4_[i]));
-    const e = evalSol(S, (j + 1) * h);
-    err = Math.max(err, Math.abs(e.u1 - y[0]), Math.abs(e.u2 - y[1]));
-  }
-  return err;
 }
